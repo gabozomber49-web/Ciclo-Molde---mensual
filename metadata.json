@@ -1,0 +1,6 @@
+{
+  "name": "CicloMold MES",
+  "description": "Simulación e ingesta de ciclos de maquinaria y moldes con alertas preventivas al 80%, paro crítico al 100% y verificación automática de refacciones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,485 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerData(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isValidSpecsList(specs) {
+      return specs is list
+        && specs.size() <= 10
+        && (specs.size() == 0 || (specs[0] is string && specs[0].size() >= 3 && specs[0].size() <= 150));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAsset(data) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'name', 'assetType', 'subType', 'line',
+        'currentCycles', 'maxCycles', 'status', 'cycleTimeSec',
+        'cavities', 'tonnage', 'requiredPartSpecs', 'lastIngestionSource',
+        'lastVerifiedStockOk', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'code', 'name', 'assetType', 'subType', 'line',
+        'currentCycles', 'maxCycles', 'status', 'cycleTimeSec',
+        'cavities', 'tonnage', 'requiredPartSpecs', 'lastIngestionSource',
+        'lastVerifiedStockOk', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.assetType in ['machine', 'mold']
+      && data.subType is string && data.subType.size() >= 2 && data.subType.size() <= 80
+      && data.line is string && data.line.size() >= 2 && data.line.size() <= 80
+      && data.currentCycles is int && data.currentCycles >= 0 && data.currentCycles <= 100000000
+      && data.maxCycles is int && data.maxCycles >= 1 && data.maxCycles <= 100000000
+      && data.status in ['nominal', 'warning', 'critical']
+      && (data.cycleTimeSec is int || data.cycleTimeSec is float) && data.cycleTimeSec > 0 && data.cycleTimeSec <= 86400
+      && data.cavities is int && data.cavities >= 0 && data.cavities <= 256
+      && (data.tonnage is int || data.tonnage is float) && data.tonnage >= 0 && data.tonnage <= 20000
+      && isValidSpecsList(data.requiredPartSpecs)
+      && data.lastIngestionSource is string && data.lastIngestionSource.size() <= 40
+      && data.lastVerifiedStockOk is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSparePart(data) {
+      return data.keys().hasAll([
+        'ownerId', 'sku', 'name', 'category', 'stockQty',
+        'minStock', 'unitCostUsd', 'location', 'leadTimeDays',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'sku', 'name', 'category', 'stockQty',
+        'minStock', 'unitCostUsd', 'location', 'leadTimeDays',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+      && data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 1000000
+      && data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000
+      && (data.unitCostUsd is int || data.unitCostUsd is float) && data.unitCostUsd >= 0 && data.unitCostUsd <= 1000000
+      && data.location is string && data.location.size() >= 1 && data.location.size() <= 60
+      && data.leadTimeDays is int && data.leadTimeDays >= 0 && data.leadTimeDays <= 365
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCycleLog(data) {
+      return data.keys().hasAll([
+        'ownerId', 'assetId', 'assetCode', 'assetType', 'cyclesDelta',
+        'previousCycles', 'newCycles', 'utilizationPct', 'resultingStatus',
+        'source', 'stockVerified', 'stockSufficient', 'note', 'shift', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'assetId', 'assetCode', 'assetType', 'cyclesDelta',
+        'previousCycles', 'newCycles', 'utilizationPct', 'resultingStatus',
+        'source', 'stockVerified', 'stockSufficient', 'note', 'shift',
+        'operatorName', 'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.assetId)
+      && data.assetCode is string && data.assetCode.size() >= 2 && data.assetCode.size() <= 32 && data.assetCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.assetType in ['machine', 'mold']
+      && data.cyclesDelta is int && data.cyclesDelta >= 0 && data.cyclesDelta <= 10000000
+      && data.previousCycles is int && data.previousCycles >= 0 && data.previousCycles <= 100000000
+      && data.newCycles is int && data.newCycles >= 0 && data.newCycles <= 100000000
+      && (data.utilizationPct is int || data.utilizationPct is float) && data.utilizationPct >= 0 && data.utilizationPct <= 10000
+      && data.resultingStatus in ['nominal', 'warning', 'critical']
+      && data.source in ['SIMULADOR', 'PLC_INGESTA', 'MANUAL', 'MANTENIMIENTO']
+      && data.stockVerified is bool
+      && data.stockSufficient is bool
+      && data.note is string && data.note.size() <= 240
+      && data.shift in ['matutino', 'vespertino', 'nocturno']
+      && (!('operatorName' in data) || (data.operatorName is string && data.operatorName.size() >= 2 && data.operatorName.size() <= 80))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidMaintenanceOrder(data) {
+      return data.keys().hasAll([
+        'ownerId', 'assetId', 'assetCode', 'assetName', 'triggerUtilizationPct',
+        'status', 'partsSummary', 'cyclesAtService', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'assetId', 'assetCode', 'assetName', 'triggerUtilizationPct',
+        'status', 'partsSummary', 'cyclesAtService', 'shift', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.assetId)
+      && data.assetCode is string && data.assetCode.size() >= 2 && data.assetCode.size() <= 32 && data.assetCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 120
+      && (data.triggerUtilizationPct is int || data.triggerUtilizationPct is float) && data.triggerUtilizationPct >= 0 && data.triggerUtilizationPct <= 10000
+      && data.status in ['completed', 'blocked_stock']
+      && data.partsSummary is string && data.partsSummary.size() <= 300
+      && data.cyclesAtService is int && data.cyclesAtService >= 0 && data.cyclesAtService <= 100000000
+      && (!('shift' in data) || data.shift in ['matutino', 'vespertino', 'nocturno'])
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPlantMeta(data) {
+      return data.keys().hasAll(['ownerId', 'demoSeeded', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'demoSeeded', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotificationSetting(data) {
+      return data.keys().hasAll([
+        'ownerId', 'autoAlertsEnabled', 'emailEnabled', 'emailRecipients',
+        'webhookEnabled', 'webhookUrl', 'webhookFormat',
+        'includeLeadTimeEstimate', 'cooldownMinutes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'autoAlertsEnabled', 'emailEnabled', 'emailRecipients',
+        'webhookEnabled', 'webhookUrl', 'webhookFormat',
+        'includeLeadTimeEstimate', 'cooldownMinutes', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.autoAlertsEnabled is bool
+      && data.emailEnabled is bool
+      && data.emailRecipients is string && data.emailRecipients.size() <= 300
+      && data.webhookEnabled is bool
+      && data.webhookUrl is string && data.webhookUrl.size() <= 350
+      && data.webhookFormat in ['generic_json', 'slack', 'teams']
+      && data.includeLeadTimeEstimate is bool
+      && data.cooldownMinutes is int && data.cooldownMinutes >= 0 && data.cooldownMinutes <= 1440
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReorderAlert(data) {
+      return data.keys().hasAll([
+        'ownerId', 'partId', 'partSku', 'partName', 'stockQty', 'minStock',
+        'leadTimeDays', 'channel', 'dispatchStatus', 'targetSummary',
+        'responseDetail', 'triggerSource', 'shift', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'partId', 'partSku', 'partName', 'stockQty', 'minStock',
+        'leadTimeDays', 'channel', 'dispatchStatus', 'targetSummary',
+        'responseDetail', 'triggerSource', 'shift', 'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.partId)
+      && data.partSku is string && data.partSku.size() >= 2 && data.partSku.size() <= 40 && data.partSku.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.partName is string && data.partName.size() >= 2 && data.partName.size() <= 120
+      && data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 1000000
+      && data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000
+      && data.leadTimeDays is int && data.leadTimeDays >= 0 && data.leadTimeDays <= 365
+      && data.channel in ['email', 'webhook', 'email_and_webhook', 'in_app']
+      && data.dispatchStatus in ['sent', 'logged', 'failed']
+      && data.targetSummary is string && data.targetSummary.size() <= 200
+      && data.responseDetail is string && data.responseDetail.size() <= 300
+      && data.triggerSource in ['stock_adjust', 'maintenance_consume', 'manual_test']
+      && data.shift in ['matutino', 'vespertino', 'nocturno']
+      && data.createdAt is timestamp;
+    }
+
+    function isValidPmSchedule(data) {
+      return data.keys().hasAll([
+        'ownerId', 'assetId', 'assetCode', 'assetName', 'assetType',
+        'scheduledDate', 'shift', 'estimatedHours', 'technicianName',
+        'technicianSpecialty', 'priority', 'status',
+        'utilizationPctAtSchedule', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'assetId', 'assetCode', 'assetName', 'assetType',
+        'scheduledDate', 'shift', 'estimatedHours', 'technicianName',
+        'technicianSpecialty', 'priority', 'status',
+        'utilizationPctAtSchedule', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.assetId)
+      && data.assetCode is string && data.assetCode.size() >= 2 && data.assetCode.size() <= 32 && data.assetCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 120
+      && data.assetType in ['machine', 'mold']
+      && data.scheduledDate is string && data.scheduledDate.size() == 10 && data.scheduledDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.shift in ['matutino', 'vespertino', 'nocturno']
+      && (data.estimatedHours is int || data.estimatedHours is float) && data.estimatedHours > 0 && data.estimatedHours <= 72
+      && data.technicianName is string && data.technicianName.size() >= 2 && data.technicianName.size() <= 80
+      && data.technicianSpecialty is string && data.technicianSpecialty.size() >= 2 && data.technicianSpecialty.size() <= 80
+      && data.priority in ['critica', 'preventiva_80', 'rutinaria']
+      && data.status in ['programada', 'en_progreso', 'completada', 'cancelada']
+      && (data.utilizationPctAtSchedule is int || data.utilizationPctAtSchedule is float) && data.utilizationPctAtSchedule >= 0 && data.utilizationPctAtSchedule <= 10000
+      && data.notes is string && data.notes.size() <= 300
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPlantSetting(data) {
+      return data.keys().hasAll([
+        'ownerId', 'warningThresholdPct', 'manufacturerProfile',
+        'thresholdNotes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'warningThresholdPct', 'manufacturerProfile',
+        'thresholdNotes', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.warningThresholdPct is int && data.warningThresholdPct >= 50 && data.warningThresholdPct <= 95
+      && data.manufacturerProfile is string && data.manufacturerProfile.size() >= 2 && data.manufacturerProfile.size() <= 80
+      && data.thresholdNotes is string && data.thresholdNotes.size() <= 240
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /assets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentCycles', 'status', 'lastIngestionSource', 'lastVerifiedStockOk', 'updatedAt'
+            ])
+            && incoming().currentCycles >= existing().currentCycles
+          ) || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentCycles', 'status', 'lastIngestionSource', 'lastVerifiedStockOk', 'updatedAt'
+            ])
+            && incoming().currentCycles == 0
+            && incoming().status == 'nominal'
+          ) || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'subType', 'line', 'maxCycles', 'cycleTimeSec',
+              'cavities', 'tonnage', 'requiredPartSpecs', 'status',
+              'lastVerifiedStockOk', 'updatedAt'
+            ])
+          ) || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(assetId) && isOwnerData(existing());
+    }
+
+    match /spareParts/{partId} {
+      allow get: if isSignedIn() && isValidId(partId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(partId)
+        && isValidSparePart(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(partId)
+        && isValidSparePart(incoming())
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'stockQty', 'minStock', 'unitCostUsd',
+            'location', 'leadTimeDays', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(partId) && isOwnerData(existing());
+    }
+
+    match /cycleLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidCycleLog(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && getAfter(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    match /maintenanceOrders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidMaintenanceOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && getAfter(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidMaintenanceOrder(incoming())
+        && isOwnerData(existing())
+        && existing().status != 'completed'
+        && incoming().ownerId == existing().ownerId
+        && incoming().assetId == existing().assetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'partsSummary', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /plantMeta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId) && metaId == request.auth.uid && isOwnerData(existing());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(metaId)
+        && metaId == request.auth.uid
+        && isValidPlantMeta(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /notificationSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == request.auth.uid && isOwnerData(existing());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && isValidNotificationSetting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && isValidNotificationSetting(incoming())
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'autoAlertsEnabled', 'emailEnabled', 'emailRecipients',
+          'webhookEnabled', 'webhookUrl', 'webhookFormat',
+          'includeLeadTimeEstimate', 'cooldownMinutes', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /reorderAlerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidReorderAlert(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /pmSchedules/{scheduleId} {
+      allow get: if isSignedIn() && isValidId(scheduleId) && isOwnerData(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(scheduleId)
+        && isValidPmSchedule(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && getAfter(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(scheduleId)
+        && isValidPmSchedule(incoming())
+        && isOwnerData(existing())
+        && existing().status != 'completada'
+        && incoming().ownerId == existing().ownerId
+        && incoming().assetId == existing().assetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'scheduledDate', 'shift', 'estimatedHours', 'technicianName',
+          'technicianSpecialty', 'priority', 'status', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(scheduleId) && isOwnerData(existing());
+    }
+
+    match /plantSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == request.auth.uid && isOwnerData(existing());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && isValidPlantSetting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(settingId)
+        && settingId == request.auth.uid
+        && isValidPlantSetting(incoming())
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'warningThresholdPct', 'manufacturerProfile', 'thresholdNotes', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

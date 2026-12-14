@@ -1,0 +1,566 @@
+{
+  "entities": {
+    "Asset": {
+      "title": "Industrial Asset",
+      "description": "Machinery or injection/stamping mold tracked by production cycle thresholds and spare-parts BOM.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["machine", "mold"]
+        },
+        "subType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "line": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "currentCycles": {
+          "type": "integer"
+        },
+        "maxCycles": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["nominal", "warning", "critical"]
+        },
+        "cycleTimeSec": {
+          "type": "number"
+        },
+        "cavities": {
+          "type": "integer"
+        },
+        "tonnage": {
+          "type": "number"
+        },
+        "requiredPartSpecs": {
+          "type": "array",
+          "description": "Bounded list of required spare part specs formatted as partId|qty (max 10 items)."
+        },
+        "lastIngestionSource": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastVerifiedStockOk": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "name",
+        "assetType",
+        "subType",
+        "line",
+        "currentCycles",
+        "maxCycles",
+        "status",
+        "cycleTimeSec",
+        "cavities",
+        "tonnage",
+        "requiredPartSpecs",
+        "lastIngestionSource",
+        "lastVerifiedStockOk",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SparePart": {
+      "title": "Spare Part",
+      "description": "Cataloged spare part in plant maintenance inventory.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "stockQty": {
+          "type": "integer"
+        },
+        "minStock": {
+          "type": "integer"
+        },
+        "unitCostUsd": {
+          "type": "number"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "leadTimeDays": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "stockQty",
+        "minStock",
+        "unitCostUsd",
+        "location",
+        "leadTimeDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CycleLog": {
+      "title": "Cycle Ingestion Log",
+      "description": "Immutable telemetry ingestion record capturing cycle increments and threshold checks.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["machine", "mold"]
+        },
+        "cyclesDelta": {
+          "type": "integer"
+        },
+        "previousCycles": {
+          "type": "integer"
+        },
+        "newCycles": {
+          "type": "integer"
+        },
+        "utilizationPct": {
+          "type": "number"
+        },
+        "resultingStatus": {
+          "type": "string",
+          "enum": ["nominal", "warning", "critical"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["SIMULADOR", "PLC_INGESTA", "MANUAL", "MANTENIMIENTO"]
+        },
+        "stockVerified": {
+          "type": "boolean"
+        },
+        "stockSufficient": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["matutino", "vespertino", "nocturno"]
+        },
+        "operatorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "assetId",
+        "assetCode",
+        "assetType",
+        "cyclesDelta",
+        "previousCycles",
+        "newCycles",
+        "utilizationPct",
+        "resultingStatus",
+        "source",
+        "stockVerified",
+        "stockSufficient",
+        "note",
+        "shift",
+        "createdAt"
+      ]
+    },
+    "MaintenanceOrder": {
+      "title": "Maintenance Order",
+      "description": "Preventive or critical overhaul order generated when an asset hits 100% cycle limit.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "triggerUtilizationPct": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "blocked_stock"]
+        },
+        "partsSummary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "cyclesAtService": {
+          "type": "integer"
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["matutino", "vespertino", "nocturno"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "assetId",
+        "assetCode",
+        "assetName",
+        "triggerUtilizationPct",
+        "status",
+        "partsSummary",
+        "cyclesAtService",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlantMeta": {
+      "title": "Plant Setup Metadata",
+      "description": "Tracks one-time demo seeding state per plant owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "demoSeeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "demoSeeded", "createdAt"]
+    },
+    "NotificationSetting": {
+      "title": "MRO Reorder Notification Settings",
+      "description": "Per-plant configuration for automatic email and webhook reorder alerts when MRO spare parts hit minimum stock.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autoAlertsEnabled": { "type": "boolean" },
+        "emailEnabled": { "type": "boolean" },
+        "emailRecipients": { "type": "string", "maxLength": 300 },
+        "webhookEnabled": { "type": "boolean" },
+        "webhookUrl": { "type": "string", "maxLength": 350 },
+        "webhookFormat": { "type": "string", "enum": ["generic_json", "slack", "teams"] },
+        "includeLeadTimeEstimate": { "type": "boolean" },
+        "cooldownMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "autoAlertsEnabled",
+        "emailEnabled",
+        "emailRecipients",
+        "webhookEnabled",
+        "webhookUrl",
+        "webhookFormat",
+        "includeLeadTimeEstimate",
+        "cooldownMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReorderAlert": {
+      "title": "MRO Reorder Alert Log",
+      "description": "Immutable log of automatic or manual reorder point alerts dispatched via email or webhook.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partSku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stockQty": { "type": "integer" },
+        "minStock": { "type": "integer" },
+        "leadTimeDays": { "type": "integer" },
+        "channel": { "type": "string", "enum": ["email", "webhook", "email_and_webhook", "in_app"] },
+        "dispatchStatus": { "type": "string", "enum": ["sent", "logged", "failed"] },
+        "targetSummary": { "type": "string", "maxLength": 200 },
+        "responseDetail": { "type": "string", "maxLength": 300 },
+        "triggerSource": { "type": "string", "enum": ["stock_adjust", "maintenance_consume", "manual_test"] },
+        "shift": { "type": "string", "enum": ["matutino", "vespertino", "nocturno"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "partId",
+        "partSku",
+        "partName",
+        "stockQty",
+        "minStock",
+        "leadTimeDays",
+        "channel",
+        "dispatchStatus",
+        "targetSummary",
+        "responseDetail",
+        "triggerSource",
+        "shift",
+        "createdAt"
+      ]
+    },
+    "PmSchedule": {
+      "title": "Preventive Maintenance Schedule",
+      "description": "Scheduled preventive maintenance intervention assigned to a technician based on asset wear.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "assetType": { "type": "string", "enum": ["machine", "mold"] },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "shift": { "type": "string", "enum": ["matutino", "vespertino", "nocturno"] },
+        "estimatedHours": { "type": "number" },
+        "technicianName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "technicianSpecialty": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["critica", "preventiva_80", "rutinaria"] },
+        "status": { "type": "string", "enum": ["programada", "en_progreso", "completada", "cancelada"] },
+        "utilizationPctAtSchedule": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "assetId",
+        "assetCode",
+        "assetName",
+        "assetType",
+        "scheduledDate",
+        "shift",
+        "estimatedHours",
+        "technicianName",
+        "technicianSpecialty",
+        "priority",
+        "status",
+        "utilizationPctAtSchedule",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlantSetting": {
+      "title": "Global Plant Threshold Settings",
+      "description": "Global preventive alert threshold percentage configured per plant owner according to mold/machinery manufacturer specs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "warningThresholdPct": {
+          "type": "integer"
+        },
+        "manufacturerProfile": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "thresholdNotes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "warningThresholdPct",
+        "manufacturerProfile",
+        "thresholdNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/Asset" },
+      "description": "Production machinery and molds monitored by cycle limit."
+    },
+    "/spareParts/{partId}": {
+      "schema": { "$ref": "#/entities/SparePart" },
+      "description": "Spare parts inventory checked when an asset hits 100% cycle limit."
+    },
+    "/cycleLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CycleLog" },
+      "description": "Immutable log of cycle ingestions and threshold evaluations."
+    },
+    "/maintenanceOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/MaintenanceOrder" },
+      "description": "Maintenance orders generated at critical threshold or on preventive overhaul."
+    },
+    "/plantMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/PlantMeta" },
+      "description": "Per-user plant initialization sentinel document."
+    },
+    "/notificationSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/NotificationSetting" },
+      "description": "MRO minimum reorder point notification preferences per plant owner."
+    },
+    "/reorderAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ReorderAlert" },
+      "description": "Immutable audit trail of reorder point alerts sent via email or webhook."
+    },
+    "/pmSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/PmSchedule" },
+      "description": "Scheduled preventive maintenance interventions with technician assignments."
+    },
+    "/plantSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlantSetting" },
+      "description": "Global plant configuration for dynamic preventive warning threshold percentage."
+    }
+  }
+}
